@@ -1,0 +1,31 @@
+# ==========================================
+# AI Workspace & Local Temp Directories
+# ==========================================
+_ai_workspace/
+work/
+backup/
+logs/
+
+# ==========================================
+# Office / Excel Temporary Files
+# ==========================================
+~$*.xlsm
+~$*.xlsx
+~$*.xlsb
+~$*.xlam
+~$*.xls
+*.tmp
+
+# ==========================================
+# PowerShell / Editor Local Settings
+# ==========================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+.idea/
+*.log
+
+# OS Generated Files
+Thumbs.db
+Desktop.ini
+.DS_Store
