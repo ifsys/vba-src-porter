@@ -1,0 +1,29 @@
+# ==========================================
+# Binary Files (Prevent AI Parsing Errors)
+# ==========================================
+# VBA UserForm Binary (Git追跡対象だがAIインデックスからは除外)
+src/forms/*.frx
+*.frx
+
+# Excel Workbooks & Zip Archives
+*.xlsm
+*.xlsx
+*.xlam
+*.xls
+*.zip
+
+# ==========================================
+# AI Workspace & Dynamically Generated Dirs
+# ==========================================
+_ai_workspace/
+work/
+backup/
+logs/
+
+# ==========================================
+# Version Control & Local Temp Files
+# ==========================================
+.git/
+.vscode/
+*.log
+*.tmp

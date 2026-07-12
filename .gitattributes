@@ -1,0 +1,12 @@
+# Markdown ドキュメント
+*.md text eol=lf encoding=UTF-8
+
+# PowerShell スクリプト
+*.ps1 text eol=lf encoding=UTF-8
+
+# VBA ソースコード（Shift_JIS）
+*.bas text eol=crlf encoding=shift_jis
+*.cls text eol=crlf encoding=shift_jis
+
+# VBA フォームバイナリ
+*.frx binary
