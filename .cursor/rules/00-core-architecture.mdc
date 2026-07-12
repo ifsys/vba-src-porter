@@ -1,0 +1,54 @@
+---
+description: VBA-SrcPorter 全体アーキテクチャ・エンコーディング規定・終了コード優先度・共通設計ガードレール
+globs: *
+alwaysApply: true
+---
+
+# VBA-SrcPorter 共通開発規約 & コアアーキテクチャ
+
+## 1. 共通制約とランタイム・文字コード規定
+
+- **ランタイム互換性**: Windows PowerShell 5.1 および PowerShell 7.4+（Windows環境）の両対応を必須とする。
+  - **禁止構文**: `&&`, `||`, `?:`, `?.` 等のPS7専用構文は禁止。
+  - **JSON操作**: `ConvertFrom-Json` / `ConvertTo-Json` はPS5.1互換を維持するため `-Depth` の仕様差に配慮し、複雑な構造には `.NET` 標準型を優先活用する。
+- **絶対エンコーディング規定（厳守）**:
+  - **VBAソース（.bas, .cls, .frm）**: 必ず **CP932 (Shift-JIS)** (`[System.Text.Encoding]::GetEncoding(932)`) で読み書きする。UTF-8での書き出しは文字化けの原因となるため厳禁。
+  - **リボンXML / OOXML内ファイル / JSONメタデータ**: 必ず **UTF-8（BOMなし）** (`New-Object System.Text.UTF8Encoding($false)`) で出力する。BOM付きUTF-8はExcelのブック破損エラーを引き起こすため厳禁。
+  - **ログ / NDJSON**: UTF-8（BOMなし）とする。
+
+## 2. 設計ガードレール（9大原告事項）
+
+1. **影響範囲の明示**: `Export-VbaProject`での削除対象は `src/modules/*.bas`, `src/classes/*.cls`, `src/forms/*.frm` / `*.frx` に限定する。`src/ribbon/`, `config/`, `backup/`, `logs/`, `work/` は削除・変更不可。削除前に必ず `backup/src_snapshot/<timestamp>/` に退避する。
+2. **引数の完全記述**: `Workbooks.Open` の引数は省略せず、目的（`ReadOnly:=True/False`, `UpdateLinks:=0` 等）を明示して呼び出す。
+3. **最小権限原則**: 読み取り操作（Export系, Test-MessageSheet）は `FileShare.Read`、書き込み操作（Import系）は `FileShare.None`（排他）でアクセスする。
+4. **検知ロジックの決定論性**: 孤立プロセスの存否や多重実行の検知、バックアップ削除には時刻ベースの推定を行わず、実数値（PID差分、実ファイル件数）のみを用いる。
+5. **未検証値のハードコード禁止**: リボンXMLの `ContentType` / `RelationshipType` は Export 時に実測して `meta.json` に保存し、Import 時に再利用する。
+6. **並行性・多重実行の考慮**: 名前付き Mutex による排他制御と、複数エラー同時発生時の決定論的な終了コード優先順位規則に従う。
+7. **生成コード自体の設計品質**: VBA側コードもグローバル変数を排除し、`Implements` インターフェースと既定インスタンス（PredeclaredId）を活用する。
+8. **セクション横断の整合性**: `.frx` バイナリはテキストとして開かず、Export（ログ比較のみ）・Import（事前検証のみ）・Backup（バイト複製のみ）の責務を厳格に分離する。
+9. **定量保持ポリシー**: バックアップ（50世代FIFO）、ログ（180日保持）、VBA `__ErrorLog`（10,000行到達時最古1,000行FIFO退避）を順守する。
+
+## 3. 終了コード（$LASTEXITCODE）と優先度規則
+
+複数のエラーが同時に発生した場合は、以下の優先順位（上位ほど高優先）に従って最初の一致コードを `$LASTEXITCODE` に設定する。
+
+| 優先度 | コード | 発生条件・分類 |
+| :---: | :---: | :--- |
+| 1 | `10` | Security: AccessVBOM未許可 / 実行ポリシー制限 |
+| 2 | `20` | Precondition: 必須依存関係・モジュール不整合 |
+| 3 | `61` | Concurrency: Target Mutex 取得失敗（他プロセス実行中） |
+| 4 | `60` | FileLock: 対象ファイルが他プロセスによりロック中 |
+| 5 | `70` | Backup: バックアップ作成失敗 |
+| 6 | `71` | Backup: バックアップ復元失敗 |
+| 7 | `31` | Ribbon: customUI.xml と customUI14.xml の重複構造異常 |
+| 8 | `41` | XML/JSON: XML構文エラー・スキーマ検証失敗 |
+| 9 | `32` | Ribbon: メタデータ（meta.json）破損・不整合 |
+| 10 | `33` | Form: 対応する .frx ファイルが見つからない |
+| 11 | `34` | Form: .frm と .frx の OleObjectBlob 名不一致 |
+| 12 | `51` | VBA: コンパイルエラー発生 |
+| 13 | `52` | VBA: モジュールインポート/削除失敗 |
+| 14 | `53` | VBA: 既定インスタンス (PredeclaredId) 属性消失 |
+| 15 | `54` | VBA: ドキュメントモジュール注入失敗 |
+| 16 | `55` | VBA: __ErrorLog FIFO処理失敗 |
+| 17 | `99` | System: 不明なシステムエラー / PID特定失敗 |
+| 18 | `0`  | Success: 正常終了 |

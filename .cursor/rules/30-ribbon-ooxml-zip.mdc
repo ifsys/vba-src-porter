@@ -1,0 +1,22 @@
+---
+description: OOXML/リボンXML非COM操作・UTF-8(BOMなし)Zip制御・メタデータ同期
+globs: ["Private/ZipXmlHelper.ps1", "Public/Export-RibbonXml.ps1", "Public/Import-RibbonXml.ps1", "src/ribbon/*"]
+alwaysApply: false
+---
+
+# OOXML & リボンXML同期規約
+
+## 1. 非COM・ZIP直接操作方針
+
+- リボンXMLの操作は Excel COM を使用せず、`System.IO.Compression.ZipArchive` および `[xml]`（`System.Xml.XmlDocument`）のみを用いて直接圧縮・解凍操作を行う。
+- AccessVBOM の状態チェックは本操作では不要とする。
+
+## 2. エンコーディング規定（BOMなしUTF-8）
+
+- OOXML内の XML ファイル（`customUI.xml`, `[Content_Types].xml`, `_rels/.rels` 等）への書き戻しは、必ず **UTF-8（BOMなし）** で実施する。
+
+  ```powershell
+  $utf8NoBom = New-Object System.Text.UTF8Encoding($false)$writerSettings = New-Object System.Xml.XmlWriterSettings
+  $writerSettings.Encoding =$utf8NoBom
+  $writerSettings.Indent =$true
+  ```

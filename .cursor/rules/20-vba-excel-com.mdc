@@ -1,0 +1,33 @@
+---
+description: Excel COM自動化・PID確定解放・CP932(Shift-JIS)VBA同期・エラーログFIFO
+globs: ["Private/ComHelper.ps1", "Private/VbaSyncCore.ps1", "Public/Export-VbaProject.ps1", "Public/Import-VbaProject.ps1", "Public/Test-MessageSheet.ps1", "src/**/*"]
+alwaysApply: false
+---
+
+# Excel COM & VBA同期アーキテクチャ規約
+
+## 1. AccessVBOM & COMプロセス管理（PID差分方式）
+
+- **AccessVBOM事前検証**:
+  - `HKCU:\Software\Microsoft\Office\<Version>\Excel\Security\AccessVBOM` が `1` であることを確認。`1` 以外の場合は処理を開始せずコード `10` で中断する。
+- **PID確定検出ロジック**:
+  1. `Excel.Application` 生成直前に `Get-Process -Name EXCEL` の PIDリスト（`$pidsBefore`）を取得。
+  2. `New-Object -ComObject Excel.Application` 直後に `$pidsAfter` を取得。
+  3. 差分 `$ownedPid = $pidsAfter | Where-Object { $_ -notin $pidsBefore }` を特定。差分が1件でない場合はコード `99` で異常終了する。
+- **COM確定解放フロー（厳守）**:
+  1. 使用したCOMオブジェクト（`VBComponent`, `VBComponents`, `VBProject`, `Worksheet`, `Workbook`, `ExcelApp`）すべてに対し、下位オブジェクトから順に `[System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($comObj)` を呼び出す。
+  2. `Workbook.Close($false)` および `ExcelApp.Quit()` を明示実行する。
+  3. `Remove-Variable` でスクリプト変数参照を破棄する。
+  4. `[System.GC]::Collect()` および `[System.GC]::WaitForPendingFinalizers()` を**2回連続**で呼び出す。
+  5. `$ownedPid` がプロセス一覧に残存している場合は `ERROR` ログを出し、`Stop-Process -Id $ownedPid -Force` で殺処分する。
+
+## 2. VBAモジュール同期 & 文字コード（CP932）
+
+- **文字コードの強制**: `.bas`, `.cls`, `.frm` のエクスポート/インポートは必ず **CP932 (Shift-JIS)** で実施する。
+
+  ```powershell
+  $enc = [System.Text.Encoding]::GetEncoding(932)
+  [System.IO.File]::ReadAllText($filePath,$enc)
+  [System.IO.File]::WriteAllText($filePath, $content,$enc)
+  ```
+  

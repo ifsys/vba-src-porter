@@ -1,0 +1,20 @@
+---
+description: PowerShell仕様・排他制御（Mutex/ファイルロック）・SupportsShouldProcess規約
+globs: ["*.ps1", "*.psm1", "*.psd1"]
+alwaysApply: false
+---
+
+# PowerShell モジュール & 排他制御設計規約
+
+## 1. モジュール構造とマニフェスト定義
+
+- `FunctionsToExport` には `Export-VbaProject`, `Import-VbaProject`, `Export-RibbonXml`, `Import-RibbonXml`, `Test-MessageSheet` の5関数のみを明示指定する（ワイルドカード `*` 禁止）。
+- `VBA-SrcPorter.psm1` 起動時に `Test-ModuleManifest` で `.psd1` との整合性を照合し、不一致時はコード `20` 相当の警告/例外を出力する。
+- 実行ポリシーが `Restricted` の場合は処理を開始せず、コード `10` で中断する。
+
+## 2. Mutex 取得と安全な例外ハンドリング
+
+全公開関数におけるライフサイクル順序を厳格に順守する：
+
+```text
+[Target Mutex取得] -> [ファイルロック検証] -> [バックアップ作成] -> [Excel Mutex取得] -> [本処理] -> [解放(finally)]
